@@ -1,0 +1,81 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeCampus AI - Your AI Learning Partner</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <header>
+        <h1>CodeCampus AI</h1>
+        <p>Your AI-powered coding and learning companion</p>
+    </header>
+
+    <main class="container">
+        <section class="chat-box">
+            <h2>Ask Anything. Learn Everything.</h2>
+            <p>Ask doubts, understand concepts, or get your code explained.</p>
+
+            <textarea id="question" placeholder="Ask your question here..."></textarea>
+
+            <button id="askButton" onclick="askAI()">Ask CodeCampus AI</button>
+
+            <div id="loading" class="hidden">Thinking...</div>
+
+            <div id="answerBox" class="answer-box hidden">
+                <h3>AI Response</h3>
+                <p id="answer"></p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        async function askAI() {
+            const question = document.getElementById("question").value.trim();
+            const answerBox = document.getElementById("answerBox");
+            const answer = document.getElementById("answer");
+            const loading = document.getElementById("loading");
+            const button = document.getElementById("askButton");
+
+            if (!question) {
+                alert("Please enter your question!");
+                return;
+            }
+
+            loading.classList.remove("hidden");
+            answerBox.classList.add("hidden");
+            button.disabled = true;
+
+            try {
+                const response = await fetch("/ask", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ question })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Something went wrong");
+                }
+
+                answer.textContent = data.answer;
+                answerBox.classList.remove("hidden");
+
+            } catch (error) {
+                answer.textContent = "Error: " + error.message;
+                answerBox.classList.remove("hidden");
+            } finally {
+                loading.classList.add("hidden");
+                button.disabled = false;
+            }
+        }
+    </script>
+
+</body>
+</html>

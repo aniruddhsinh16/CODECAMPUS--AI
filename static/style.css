@@ -1,0 +1,157 @@
+*{
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body{
+    font-family: 'seons', sans-serif;
+    background-color: #f5f5f5;
+    color: #333;
+    min-height: 100vh;
+}
+
+header{
+    background: linear-gradient(135deg, #123c69, #1e5f99);
+    color: white;
+    text-align: center;
+    padding : 35px 20px;
+}
+
+
+header h1 {
+    font-size: 36px;
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+}
+
+header p {
+    font-size: 16px;
+    opacity: 0.9;
+}
+
+/* Main Container */
+.container {
+    width: 90%;
+    max-width: 850px;
+    margin: 60px auto;
+}
+
+/* Chat Box */
+.chat-box {
+    background: white;
+    padding: 40px;
+    border-radius: 16px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+.chat-box h2 {
+    font-size: 27px;
+    color: #123c69;
+    margin-bottom: 12px;
+}
+
+.chat-box p {
+    color: #64748b;
+    line-height: 1.6;
+    margin-bottom: 22px;
+}
+
+/* Question Input */
+textarea {
+    width: 100%;
+    min-height: 150px;
+    padding: 18px;
+    border: 1px solid #d5dce5;
+    border-radius: 10px;
+    font-size: 16px;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
+    transition: 0.3s;
+}
+
+textarea:focus {
+    border-color: #087e8b;
+    box-shadow: 0 0 0 3px rgba(8, 126, 139, 0.12);
+}
+
+/* Ask Button */
+button {
+    margin-top: 20px;
+    padding: 14px 28px;
+    background: #087e8b;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    background: #075e68;
+    transform: translateY(-2px);
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Loading */
+#loading {
+    margin-top: 20px;
+    color: #087e8b;
+    font-weight: 600;
+}
+
+/* Answer Box */
+.answer-box {
+    margin-top: 30px;
+    padding: 25px;
+    background: #f0f9fa;
+    border-left: 5px solid #087e8b;
+    border-radius: 8px;
+}
+
+.answer-box h3 {
+    color: #123c69;
+    margin-bottom: 12px;
+}
+
+.answer-box p {
+    color: #334155;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.8;
+}
+
+.hidden {
+    display: none;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+    header h1 {
+        font-size: 28px;
+    }
+
+    .container {
+        margin: 30px auto;
+    }
+
+    .chat-box {
+        padding: 24px;
+    }
+
+    .chat-box h2 {
+        font-size: 22px;
+    }
+
+    button {
+        width: 100%;
+    }
+}
