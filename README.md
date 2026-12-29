@@ -115,7 +115,7 @@ Our vision is to make quality learning assistance more accessible to students th
 
 ## 👨‍💻 Developed By
 
-**Aniruddhsinh Chauhan**
+**Anirudhdhsinh Chauhan**
 
 B.Tech Computer Science (AI) Engineering
 
