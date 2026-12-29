@@ -1,19 +1,20 @@
 
-from flask import Flask, render_template, request, jsonify
+from app import create_app
 from app.services.ai_service import ask_gemini
+from flask import render_template, request, jsonify
 
-app = Flask(__name__)
-
-
+app = create_app()
 @app.route('/')
 def home():
-    return render_template('index.html')
+    return jsonify({
+        "message": "CodeCampus AI API is running!"
+    }), 200
 
 
 @app.route('/ask', methods=['POST'])
 def ask():
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
         question = data.get("question", "").strip()
 
         if not question:

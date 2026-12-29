@@ -1,10 +1,17 @@
+
 from flask import Blueprint, request, jsonify
 from app.extensions import db
 from app.models.user import User
+from flask_jwt_extended import (
+    create_access_token,
+    jwt_required,
+    get_jwt_identity
+)
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 
+# STUDENT REGISTRATION
 @auth_bp.route("/register", methods=["POST"])
 def register():
     data = request.get_json(silent=True) or {}
@@ -45,6 +52,30 @@ def register():
         }
     }), 201
 
+# PROTECTED STUDENT PROFILE
+@auth_bp.route("/profile", methods=["GET"])
+@jwt_required()
+def profile():
+
+    user_id = get_jwt_identity()
+
+    user = db.session.get(User, int(user_id))
+
+    if not user:
+        return jsonify({
+            "error": "User not found."
+        }), 404
+
+    return jsonify({
+        "message": "Profile fetched successfully!",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email
+        }
+    }), 200
+
+# STUDENT LOGIN
 @auth_bp.route("/login", methods=["POST"])
 def login():
     data = request.get_json(silent=True) or {}
@@ -64,8 +95,15 @@ def login():
             "error": "Invalid email or password."
         }), 401
 
+    # Generate JWT access token
+    access_token = create_access_token(
+        identity=str(user.id)
+    )
+
     return jsonify({
         "message": "Login successful!",
+        "access_token": access_token,
+        "token_type": "Bearer",
         "user": {
             "id": user.id,
             "name": user.name,
