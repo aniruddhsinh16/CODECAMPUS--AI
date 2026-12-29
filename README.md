@@ -1,132 +1,58 @@
-# 🎓 CodeCampus AI
+# CodeCampus AI
 
-### Your AI-Powered Learning Companion
+CodeCampus AI is a Flask and SQLAlchemy placement preparation app. The student workspace includes account registration and sign in, learning progress, an AI tutor, photo-based Snap & Solve, English/Hindi/Gujarati explanations, per-student mistake coaching, DSA and aptitude practice, PYQs, company question sets, and mock tests.
 
-CodeCampus AI is an AI-powered educational assistant built to make learning smarter, easier, and more interactive. It aims to help students understand complex concepts, solve academic doubts, and improve their learning experience through generative AI.
+## Run locally
 
-Developed as part of **Hackcember 26 × Parul University**.
+1. Use Python 3.10 or newer and install dependencies:
 
----
+   ```powershell
+   python -m venv venv
+   .\venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   ```
 
-## 🚀 Project Overview
+2. Copy `.env.example` to `.env`. Set unique random values for `SECRET_KEY` and `JWT_SECRET_KEY`. Add a Google AI Studio key as `GEMINI_API_KEY` to enable the tutor.
 
-Students often struggle with understanding complex topics, finding reliable explanations, and getting personalized academic support.
+3. Create missing tables, add a few original practice exercises, and start the app:
 
-CodeCampus AI aims to solve these challenges by providing an intelligent learning companion that can assist students with their academic journey.
+   ```powershell
+   python init_db.py
+   python seed_content.py
+   $env:FLASK_DEBUG = "1"
+   python main.py
+   ```
 
-## ✨ Key Features
+   Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
-- 🤖 AI-powered academic assistance
-- 💡 Intelligent doubt solving
-- 📚 Simplified explanations of complex concepts
-- 🎯 Personalized learning support
-- ⚡ Interactive AI-powered responses
+`init_db.py` uses SQLAlchemy `create_all()` and does not remove existing tables or records. It creates missing tables; it does not migrate existing table schemas. `seed_content.py` idempotently adds original DSA, aptitude, and mock test practice content without changing student data. The PYQ and company libraries remain empty until verified content is added. The default database is `instance/codecampus.db`. Set `DATABASE_URL` to use another SQLAlchemy database URL.
 
-*Features are subject to implementation progress.*
+Reset links are printed to the server terminal only when `FLASK_DEBUG=1`; use debug mode only for local development. Reset tokens are stored as hashes and expire after 15 minutes.
 
-## 🛠️ Tech Stack
+## APIs
 
-- **Programming Language:** Python
-- **AI Model:** Google Gemini API
-- **AI Integration:** Generative AI
-- **Development Environment:** Visual Studio Code
-- **Version Control:** Git & GitHub
+- `POST /api/auth/register`, `POST /api/auth/login`, `GET/PATCH /api/auth/profile`
+- `POST /api/auth/password-reset/request`, `POST /api/auth/password-reset/confirm`
+- `GET /api/dashboard`, `POST /api/dashboard/progress`
+- `GET /api/dsa/questions`, `POST /api/dsa/questions/<id>/progress`
+- `GET /api/aptitude/questions`, `POST /api/aptitude/questions/<id>/answer`
+- `GET /api/pyq/questions`
+- `GET /api/companies`, `GET /api/companies/<id>/questions`
+- `GET /api/mock-tests`, `GET /api/mock-tests/<id>`, `POST /api/mock-tests/<id>/submit`
+- `POST /api/ai/tutor`, `POST /api/ai/study-plan`, `GET /api/ai/test-analysis/<attempt_id>`
+- `POST /api/ai/snap-solve` (multipart image, optional doubt, language)
+- `POST /api/mistakes/report`, `GET /api/mistakes/weak-topics`, `POST /api/mistakes/practise-again`
 
-## 📂 Project Structure
+AI endpoints use only `gemma-4-26b-a4b-it` through the Google GenAI SDK and require JWT authentication. Images are validated and sent in memory; they are not written to disk. Generated practice questions and mistakes are stored with the student's user ID.
 
-```text
-CodeCampus-AI/
-│
-├── README.md
-├── requirements.txt
-├── .env.example
-├── .gitignore
-│
-├── main.py
-│
-├── app/
-│   ├── __init__.py
-│   └── ...
-│
-└── ...
+Student-specific routes require an `Authorization: Bearer <access_token>` header. Content APIs read the existing question tables. Add content records through a trusted database seeding or administration workflow; empty libraries show an empty state in the app.
+
+## Checks
+
+Run the isolated authentication and app smoke tests:
+
+```powershell
+python -m unittest test_auth -v
 ```
 
-*The structure will be updated as development progresses.*
-
-## ⚙️ Installation & Setup
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/aniruddhsinh16/codecampus-ai.git
-```
-
-### 2. Navigate to the project directory
-
-```bash
-cd codecampus-ai
-```
-
-### 3. Create a virtual environment
-
-```bash
-python -m venv venv
-```
-
-Activate it on Windows:
-
-```bash
-venv\Scripts\activate
-```
-
-### 4. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 5. Configure environment variables
-
-Create a `.env` file in the root directory:
-
-```env
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-Get your API key from [Google AI Studio](https://aistudio.google.com/apikey).
-
-### 6. Run the application
-
-```bash
-python main.py
-```
-
-*Adjust the run command according to the actual application entry point.*
-
-## 🔐 Security
-
-- Never upload your `.env` file.
-- Never expose your Gemini API key.
-- Use `.env.example` to document required environment variables.
-
-## 🎯 Vision
-
-Our vision is to make quality learning assistance more accessible to students through artificial intelligence.
-
-## 👨‍💻 Developed By
-
-**Anirudhdhsinh Chauhan**
-
-B.Tech Computer Science (AI) Engineering
-
-Parul University, Gujarat
-
-## 🏆 Hackathon
-
-Built for **Hackcember 26 × Parul University**.
-
----
-
-⭐ If you find this project interesting, consider giving it a star!
-
-**CodeCampus AI – Learn Smarter. Grow Faster.**
+The tests use an in-memory SQLite database and do not alter the local app database. To check Python syntax, run `python -m compileall app main.py init_db.py seed_content.py test_auth.py`.

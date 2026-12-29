@@ -1,8 +1,11 @@
-from app.services.ai_service import ask_gemini
+"""Optional live check for the configured Gemma 4 API connection."""
+from app.services.ai_service import AIServiceError, MODEL_NAME, ask_gemini
 
-answer = ask_gemini(
-    "Explain what an array is in Java with a simple example."
-)
 
-print("\nGemma 4 Response:\n")
-print(answer)
+if __name__ == "__main__":
+    try:
+        response = ask_gemini("Reply with the single word READY.")
+    except AIServiceError as error:
+        print(f"Gemma 4 connection unavailable: {error}")
+    else:
+        print(f"Gemma 4 connection succeeded ({MODEL_NAME}); response received: {bool(response)}")

@@ -5,3 +5,5 @@ from app.models.pyq import PreviousYearQuestion
 from app.models.company import Company, CompanyQuestion
 from app.models.mock_test import MockTest, MockTestQuestion, TestAttempt
 from app.models.progress import StudentProgress
+from app.models.snap_practice import SnapPracticeQuestion, StudentMistake
+from app.models.password_reset import PasswordResetToken

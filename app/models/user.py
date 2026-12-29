@@ -26,6 +26,22 @@ class User(db.Model):
         nullable=False
     )
 
+    progress_records = db.relationship(
+        "StudentProgress", backref="student", lazy=True, cascade="all, delete-orphan"
+    )
+    test_attempts = db.relationship(
+        "TestAttempt", backref="student", lazy=True, cascade="all, delete-orphan"
+    )
+    snap_practice_questions = db.relationship(
+        "SnapPracticeQuestion", backref="student", lazy=True, cascade="all, delete-orphan"
+    )
+    mistakes = db.relationship(
+        "StudentMistake", backref="student", lazy=True, cascade="all, delete-orphan"
+    )
+    password_reset_tokens = db.relationship(
+        "PasswordResetToken", backref="student", lazy=True, cascade="all, delete-orphan"
+    )
+
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
 
