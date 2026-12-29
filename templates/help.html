@@ -1,0 +1,14 @@
+{% extends "public_base.html" %}
+{% block title %}Help &amp; support | CodeCampus AI{% endblock %}
+{% block content %}
+<section class="public-page-heading"><div class="eyebrow">HELP &amp; SUPPORT</div><h1>Quick answers for getting started.</h1><p>If these answers do not solve it, send us a message from the contact page.</p></section>
+<section class="public-faq-list">
+  <details open><summary>How do I log in?</summary><p>Open the sign-in page and use the email and password for your CodeCampus AI account. If you do not have an account, choose Create account.</p></details>
+  <details><summary>How do I reset my password?</summary><p>Choose “Forgot password?” on the sign-in page and enter your account email. In this local demo, the reset link is printed in the server terminal only when debug mode is enabled.</p></details>
+  <details><summary>What photo can I upload?</summary><p>Snap &amp; Solve accepts PNG, JPEG, or WebP images up to 8 MB. Use a clear, well-lit photo with the full question visible. The photo is sent to Google’s API to generate a response.</p></details>
+  <details><summary>Which languages are supported?</summary><p>Snap &amp; Solve explanations and practice questions can be generated in English, Hindi, or Gujarati. Programming code and identifiers remain in English.</p></details>
+  <details><summary>What should I do if AI fails?</summary><p>Check your connection and try again after a short wait. Temporary provider or network errors can stop a request. If it keeps happening, contact support and include what you were doing, but do not send your password or API key.</p></details>
+  <details><summary>Can an AI answer be wrong?</summary><p>Yes. AI answers can contain mistakes or miss context. Check important answers against your course material, a trusted reference, or your instructor.</p></details>
+</section>
+<section class="public-copy-card public-contact-note"><h2>Still need help?</h2><p>Use the contact form and describe the issue without including sensitive account credentials.</p><a class="button button-primary" href="/contact">Contact support</a></section>
+{% endblock %}

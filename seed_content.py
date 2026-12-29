@@ -2,6 +2,7 @@
 from app import create_app, models  # noqa: F401
 from app.extensions import db
 from app.models import AptitudeQuestion, DSAQuestion, MockTest, MockTestQuestion
+from app.services.seed_library import seed_library_content
 
 app = create_app()
 
@@ -67,4 +68,5 @@ if test is None:
     added["mock_tests"] = 1
 db.session.commit()
 print("Original practice content added:", added)
+print("Question library and company guides added:", seed_library_content())
 print("No existing student records or content were removed.")

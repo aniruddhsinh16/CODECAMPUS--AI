@@ -40,6 +40,7 @@ def create_app(test_config=None):
     from app.routes.mock_test import mock_test_bp
     from app.routes.ai import ai_bp
     from app.routes.mistakes import mistakes_bp
+    from app.routes.contact import contact_bp
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(dsa_bp)
@@ -49,6 +50,7 @@ def create_app(test_config=None):
     app.register_blueprint(mock_test_bp)
     app.register_blueprint(ai_bp)
     app.register_blueprint(mistakes_bp)
+    app.register_blueprint(contact_bp)
 
     from app.models import User
     @jwt.user_lookup_loader
@@ -77,7 +79,31 @@ def create_app(test_config=None):
 
     @app.get("/")
     def home():
+        return render_template("landing.html")
+
+    @app.get("/login")
+    def login_page():
         return render_template("index.html")
+
+    @app.get("/app")
+    def student_app():
+        return render_template("index.html")
+
+    @app.get("/about")
+    def about_page():
+        return render_template("about.html")
+
+    @app.get("/help")
+    def help_page():
+        return render_template("help.html")
+
+    @app.get("/contact")
+    def contact_page():
+        return render_template("contact.html")
+
+    @app.get("/privacy")
+    def privacy_page():
+        return render_template("privacy.html")
 
     @app.get("/forgot-password")
     def forgot_password_page():

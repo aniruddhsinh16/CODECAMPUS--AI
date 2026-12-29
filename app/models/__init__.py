@@ -7,3 +7,5 @@ from app.models.mock_test import MockTest, MockTestQuestion, TestAttempt
 from app.models.progress import StudentProgress
 from app.models.snap_practice import SnapPracticeQuestion, StudentMistake
 from app.models.password_reset import PasswordResetToken
+from app.models.contact_message import ContactMessage
+from app.models.practice_question import PracticeQuestion

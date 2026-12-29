@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  {% from "_brand.html" import brand_lockup %}
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F3F1FD"><title>{% block title %}CodeCampus AI{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='brand-mark.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="public-body">
+  <header class="public-header">{{ brand_lockup(class_name='public-brand') }}
+    <nav class="public-nav" aria-label="Public navigation"><a href="/about">About</a><a href="/help">Help &amp; support</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a></nav>
+    <a class="button button-primary public-login" href="/login">Sign in</a>
+  </header>
+  <main class="public-main">{% block content %}{% endblock %}</main>
+  <footer class="public-footer">
+    <div class="public-footer-brand">{{ brand_lockup() }}</div>
+    <div class="public-footer-links"><strong>Quick links</strong><a href="/about">About</a><a href="/help">Help &amp; support</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a></div>
+    <div class="public-footer-support"><strong>Support</strong><span>[YOUR EMAIL]</span><span>© 2026 CodeCampus AI</span></div>
+  </footer>
+</body>
+</html>

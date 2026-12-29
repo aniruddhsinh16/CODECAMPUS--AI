@@ -10,10 +10,12 @@ from unittest.mock import patch
 from app import create_app
 from app.extensions import db
 from app import models  # noqa: F401, register all SQLAlchemy models
-from app.models import AptitudeQuestion, DSAQuestion, MockTest, MockTestQuestion, PasswordResetToken
+from app.models import (AptitudeQuestion, DSAQuestion, MockTest, MockTestQuestion,
+                        PasswordResetToken, ContactMessage, PracticeQuestion)
+from app.services.seed_library import seed_library_content
 from app.services.ai_service import (AIServiceError, MODEL_NAME, _validate_snap_result,
                                      snap_and_solve, generate_practice_question,
-                                     _safe_provider_error)
+                                     _safe_provider_error, _generate_content)
 
 
 class ApplicationAPITests(unittest.TestCase):
@@ -53,13 +55,78 @@ class ApplicationAPITests(unittest.TestCase):
             headers={"Authorization": f"Bearer {token}"}).status_code, 400)
 
     def test_input_validation_and_homepage(self):
-        self.assertEqual(self.client.get("/").status_code, 200)
+        home = self.client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertIn(b"Learn Smart. Practice Better.", home.data)
+        self.assertIn(b"Get Placement Ready.", home.data)
+        self.assertIn(b"brand-mark.svg", home.data)
+        self.assertIn(b"Snap. Learn. Practise.", home.data)
+        self.assertEqual(self.client.get("/login").status_code, 200)
+        for page in ("about", "help", "contact", "privacy"):
+            response = self.client.get(f"/{page}")
+            self.assertEqual(response.status_code, 200, page)
+            for target in (b"/about", b"/help", b"/contact", b"/privacy"):
+                self.assertIn(target, response.data)
+        privacy = self.client.get("/privacy").get_data(as_text=True)
+        self.assertIn("does not save the uploaded photo", privacy)
+        self.assertIn("Google", privacy)
+        self.assertEqual(self.client.get("/forgot-password").status_code, 200)
+        self.assertEqual(self.client.get("/reset-password").status_code, 200)
+        favicon = self.client.get("/static/brand-mark.svg")
+        self.assertEqual(favicon.status_code, 200)
+        self.assertIn(b"<svg", favicon.data)
+        favicon.close()
         self.assertEqual(self.client.post("/api/auth/register", json={
             "name": "", "email": "bad", "password": "short",
         }).status_code, 400)
         self.assertEqual(self.client.post("/api/auth/login", json={
             "email": "missing@example.com", "password": "wrongpassword",
         }).status_code, 401)
+
+    def test_public_contact_form_validates_saves_and_limits_repeats(self):
+        invalid = self.client.post("/api/contact", json={
+            "name": "Student", "email": "not-an-email", "subject": "Question", "message": "A long enough message.",
+        })
+        self.assertEqual(invalid.status_code, 400)
+        payload = {"name": "Contact Student", "email": "contact@example.com",
+                   "subject": "App help", "message": "Please help me find the DSA practice page."}
+        saved = self.client.post("/api/contact", json=payload)
+        self.assertEqual(saved.status_code, 201)
+        self.assertIn("saved", saved.get_json()["message"].lower())
+        repeated = self.client.post("/api/contact", json=payload)
+        self.assertEqual(repeated.status_code, 429)
+        with self.app.app_context():
+            record = ContactMessage.query.filter_by(email=payload["email"]).one()
+            self.assertEqual(record.name, payload["name"])
+            self.assertEqual(record.subject, payload["subject"])
+            self.assertEqual(record.message, payload["message"])
+
+    def test_question_and_company_seeds_are_idempotent_and_render_as_practice(self):
+        with self.app.app_context():
+            first = seed_library_content()
+            second = seed_library_content()
+            self.assertEqual(first, {"practice_questions": 20, "companies": 5, "company_questions": 10})
+            self.assertEqual(second, {"practice_questions": 0, "companies": 0, "company_questions": 0})
+            self.assertEqual(PracticeQuestion.query.count(), 20)
+        library = self.client.get("/api/pyq/questions").get_json()["questions"]
+        self.assertEqual(sum(question["practice"] for question in library), 20)
+        self.assertTrue(all(question["label"] == "Practice question"
+                            for question in library if question["practice"]))
+        self.assertEqual({question["subject"] for question in library if question["practice"]},
+                         {"DSA", "Aptitude", "DBMS", "Operating Systems", "Computer Networks", "OOP"})
+        self.assertEqual(len(self.client.get("/api/pyq/questions?subject=DBMS").get_json()["questions"]), 3)
+        self.assertEqual(len(self.client.get("/api/pyq/questions?difficulty=Medium").get_json()["questions"]), 6)
+        self.assertEqual(len(self.client.get("/api/pyq/questions?q=binary").get_json()["questions"]), 1)
+        companies = self.client.get("/api/companies").get_json()["companies"]
+        self.assertEqual({company["name"] for company in companies},
+                         {"TCS", "Infosys", "Wipro", "Accenture", "Cognizant"})
+        tcs = next(company for company in companies if company["name"] == "TCS")
+        guide = self.client.get(f"/api/companies/{tcs['id']}/questions").get_json()
+        self.assertEqual(guide["guide_notice"], "General preparation guide, not an official company paper")
+        self.assertEqual(len(guide["questions"]), 2)
+        self.assertTrue(guide["official_website"].startswith("https://www.tcs.com/"))
+        self.assertTrue(guide["topics"])
+        self.assertTrue(guide["checklist"])
 
     def test_practice_and_mock_test_apis_update_dashboard(self):
         with self.app.app_context():
@@ -96,6 +163,10 @@ class ApplicationAPITests(unittest.TestCase):
         summary = self.client.get("/api/dashboard", headers=headers).get_json()["summary"]
         self.assertEqual(summary["questions_solved"], 2)
         self.assertEqual(summary["completed_tests"], 1)
+        dashboard = self.client.get("/api/dashboard", headers=headers).get_json()
+        self.assertTrue(dashboard["module_progress"]["dsa"]["has_data"])
+        self.assertTrue(dashboard["module_progress"]["aptitude"]["has_data"])
+        self.assertLessEqual(len(dashboard["recent_activities"]), 5)
 
     def test_ai_tutor_is_protected_and_uses_configured_service(self):
         self.assertEqual(self.client.post("/api/ai/tutor", json={"question": "Explain arrays"}).status_code, 401)
@@ -183,6 +254,9 @@ class ApplicationAPITests(unittest.TestCase):
         self.assertEqual(weak[0]["topic"], "Algebra")
         self.assertEqual(weak[0]["mistake_count"], 1)
         self.assertEqual(weak[0]["recent_mistakes"][0]["your_answer"], "2")
+        profile_dashboard = self.client.get("/api/dashboard", headers=headers).get_json()
+        self.assertEqual(profile_dashboard["weak_topics"][0]["topic"], "Algebra")
+        self.assertEqual(profile_dashboard["weak_topics"][0]["mistake_count"], 1)
         self.client.post("/api/auth/register", json={
             "name": "Other Student", "email": "other-snap@example.com", "password": "Other@12345",
         })
@@ -249,6 +323,23 @@ class ApplicationAPITests(unittest.TestCase):
         self.assertIn("request failed", logged)
         self.assertNotIn(secret, logged)
         self.assertIn("[REDACTED]", logged)
+
+    def test_gemma_transient_errors_retry_twice_then_succeed(self):
+        calls = {"count": 0}
+        class ServiceBusy(Exception):
+            status_code = 503
+        def generate(**kwargs):
+            calls["count"] += 1
+            if calls["count"] < 3:
+                raise ServiceBusy("temporarily busy")
+            return "response"
+        client = type("Client", (), {"models": type("Models", (), {"generate_content": staticmethod(generate)})()})()
+        with patch("app.services.ai_service._client", return_value=client), \
+             patch("app.services.ai_service.time.sleep") as delay:
+            response = _generate_content(contents="hello")
+        self.assertEqual(response, "response")
+        self.assertEqual(calls["count"], 3)
+        self.assertEqual(delay.call_count, 2)
 
     def test_password_reset_is_private_hashed_expiring_and_single_use(self):
         self.assertEqual(self.client.get("/forgot-password").status_code, 200)

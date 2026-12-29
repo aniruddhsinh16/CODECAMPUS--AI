@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import re
+import time
 from functools import lru_cache
 from urllib.parse import quote, quote_plus
 from dotenv import load_dotenv
@@ -11,6 +12,8 @@ from google.genai import types
 MODEL_NAME = "gemma-4-26b-a4b-it"
 logger = logging.getLogger("codecampus.ai")
 load_dotenv()
+REQUEST_TIMEOUT_MS = 60000
+MAX_RETRIES = 2
 
 
 class AIServiceError(Exception):
@@ -22,16 +25,57 @@ def _client():
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise AIServiceError("AI tutoring is unavailable: GEMINI_API_KEY is not configured.")
-    return genai.Client(api_key=api_key)
+    return genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS))
+
+
+def _status_code(exc):
+    return getattr(exc, "status_code", None) or getattr(exc, "code", None)
+
+
+def _is_temporary_error(exc):
+    status = _status_code(exc)
+    name = exc.__class__.__name__.lower()
+    return (status in (408, 429, 500, 502, 503, 504)
+            or any(word in name for word in ("timeout", "connect", "temporar", "servererror", "resourceexhausted")))
+
+
+def _generate_content(**kwargs):
+    """Retry transient transport, quota, and server errors at most twice."""
+    for attempt in range(MAX_RETRIES + 1):
+        try:
+            return _client().models.generate_content(model=MODEL_NAME, **kwargs)
+        except Exception as exc:
+            if attempt >= MAX_RETRIES or not _is_temporary_error(exc):
+                raise
+            logger.warning("Temporary Gemma request failure (%s); retry %s/%s", type(exc).__name__, attempt + 1, MAX_RETRIES)
+            time.sleep(0.4 * (attempt + 1))
+
+
+def _response_finish_reason(response):
+    candidates = getattr(response, "candidates", None) or []
+    if not candidates:
+        return ""
+    reason = getattr(candidates[0], "finish_reason", "")
+    return str(getattr(reason, "name", reason)).upper()
 
 
 def ask_gemini(prompt):
     try:
-        response = _client().models.generate_content(model=MODEL_NAME, contents=prompt)
-        answer = getattr(response, "text", None)
-        if not answer:
-            raise AIServiceError("The AI returned an empty response. Please try again.")
-        return answer
+        for attempt, output_limit in enumerate((2048, 4096, 4096)):
+            response = _generate_content(
+                contents=prompt,
+                config=types.GenerateContentConfig(max_output_tokens=output_limit),
+            )
+            answer = getattr(response, "text", None)
+            finish_reason = _response_finish_reason(response)
+            if answer and finish_reason not in ("MAX_TOKENS", "FINISHREASON.MAX_TOKENS"):
+                return answer
+            if not answer and attempt >= MAX_RETRIES:
+                raise AIServiceError("The AI returned an empty response. Please try again.")
+            if attempt < MAX_RETRIES:
+                logger.warning("Gemma returned %s; retry %s/%s", "an empty response" if not answer else "output at token limit", attempt + 1, MAX_RETRIES)
+                time.sleep(0.4 * (attempt + 1))
+        raise AIServiceError("The response was too long to finish. Please try a shorter question.")
     except AIServiceError:
         raise
     except Exception as exc:
@@ -44,10 +88,10 @@ def snap_and_solve(image_bytes, mime_type, doubt="", language="English"):
 Write the topic, hint, solution steps, practice question, answer options, and explanation in {language}. Keep code, identifiers, and code snippets in English without translating them. If the image is unclear, use a localized equivalent of "Unclear image" and make the hint explain what is unreadable; do not invent the source question. Create the practice question only from readable subject matter. Student doubt: {doubt or 'None provided'}"""
     try:
         image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
-        response = _client().models.generate_content(
-            model=MODEL_NAME,
+        response = _generate_content(
             contents=[prompt, image_part],
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2),
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2,
+                                               max_output_tokens=4096),
         )
         raw = getattr(response, "text", None)
         if not isinstance(raw, str) or not raw.strip():
@@ -69,10 +113,10 @@ def generate_practice_question(topic, language="English"):
 {{"question":"question text","options":{{"A":"...","B":"...","C":"...","D":"..."}},"correct_answer":"A","explanation":"brief explanation"}}
 Write all prose in {language}. Keep any code, identifiers, and code snippets in English. Make exactly one option correct and ensure the explanation supports it."""
     try:
-        response = _client().models.generate_content(
-            model=MODEL_NAME,
+        response = _generate_content(
             contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.3),
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.3,
+                                               max_output_tokens=4096),
         )
         raw = getattr(response, "text", None)
         if not isinstance(raw, str) or not raw.strip():
@@ -125,9 +169,11 @@ def _safe_provider_error(exc):
             details = details.replace(candidate, "[REDACTED]")
     details = re.sub(r"(?i)([?&](?:key|api_key)=)[^&\s]+", r"\1[REDACTED]", details)
     details = re.sub(r"(?i)(x-goog-api-key[\s:=]+)[^\s,;]+", r"\1[REDACTED]", details)
+    details = re.sub(r"(?i)(https?://[^:/\s@]+:)[^@\s/]+@", r"\1[REDACTED]@", details)
+    details = re.sub(r"(?i)(proxy-authorization[\s:=]+)[^\s,;]+", r"\1[REDACTED]", details)
     logger.error("Gemma request failed (%s): %s", type(exc).__name__, details)
     name = exc.__class__.__name__.lower()
-    status = getattr(exc, "status_code", None)
+    status = _status_code(exc)
     if status in (401, 403) or "auth" in name or "permission" in name:
         message = "AI access was rejected. Check the configured Google API key and model access."
     elif status == 404:

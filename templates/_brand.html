@@ -1,0 +1,10 @@
+{% macro brand_lockup(light=false, class_name='', href='/') -%}
+<a class="brand-lockup{% if light %} brand-lockup-light{% endif %} {{ class_name }}"
+   href="{{ href }}" aria-label="CodeCampus AI. Learn Smart. Practice Better. Get Placement Ready.">
+  <img class="brand-symbol" src="{{ url_for('static', filename='brand-mark-light.svg' if light else 'brand-mark.svg') }}" alt="">
+  <span class="brand-copy">
+    <span class="brand-name"><span>CodeCampus</span><span class="brand-ai">AI</span></span>
+    <span class="brand-tagline"><span>Learn Smart. Practice Better.</span><span>Get Placement Ready.</span></span>
+  </span>
+</a>
+{%- endmacro %}
